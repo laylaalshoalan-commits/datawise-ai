@@ -8,7 +8,6 @@ layout="wide"
 )
 
 st.title("📊 DataWise AI")
-
 st.subheader("مساعدك الذكي لتحليل بيانات مشروعك التجاري")
 
 st.write("""
