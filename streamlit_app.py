@@ -20,53 +20,70 @@ uploaded_file = st.file_uploader(
 if uploaded_file is not None:
 
     try:
-        data = pd.read_csv(uploaded_file, encoding="utf-8-sig")
+        data = pd.read_csv(
+            uploaded_file,
+            encoding="utf-8-sig"
+        )
 
         st.success("تم رفع الملف بنجاح!")
 
         st.subheader("📋 بيانات المبيعات")
-        st.dataframe(data, use_container_width=True)
+        st.dataframe(
+            data,
+            use_container_width=True
+        )
 
         st.subheader("📊 مؤشرات المشروع")
-
         st.metric("عدد عمليات البيع", len(data))
-
-        numeric_columns = data.select_dtypes(
-            include="number"
-        ).columns.tolist()
 
         def find_column(words):
             for col in data.columns:
                 name = str(col).strip().lower()
+
                 if any(word in name for word in words):
                     return col
+
             return None
 
         revenue_col = find_column([
-            "إجمالي المبيعات", "اجمالي المبيعات",
-            "الإيرادات", "الايرادات", "المبيعات",
-            "revenue", "sales", "total"
+            "إجمالي المبيعات",
+            "اجمالي المبيعات",
+            "الإيرادات",
+            "الايرادات",
+            "المبيعات",
+            "revenue",
+            "sales",
+            "total"
         ])
 
         product_col = find_column([
-            "المنتج", "اسم المنتج", "الصنف",
-            "product", "item"
+            "المنتج",
+            "اسم المنتج",
+            "الصنف",
+            "product",
+            "item"
         ])
 
         quantity_col = find_column([
-            "الكمية", "عدد الوحدات",
-            "quantity", "qty"
+            "الكمية",
+            "عدد الوحدات",
+            "quantity",
+            "qty"
         ])
 
         date_col = find_column([
-            "التاريخ", "تاريخ البيع",
+            "التاريخ",
+            "تاريخ البيع",
             "date"
         ])
+
+        # التحليل المالي
 
         if revenue_col:
 
             data[revenue_col] = pd.to_numeric(
-                data[revenue_col], errors="coerce"
+                data[revenue_col],
+                errors="coerce"
             )
 
             total_revenue = data[revenue_col].sum()
@@ -91,50 +108,105 @@ if uploaded_file is not None:
             st.bar_chart(data[revenue_col])
 
         else:
+
             st.warning(
                 "لم يتم التعرف تلقائياً على عمود الإيرادات."
             )
 
-        if product_col:
+        # تحليل المنتجات
+
+        if product_col and revenue_col:
 
             st.subheader("🏆 تحليل المنتجات")
 
-            if revenue_col:
-                product_sales = (
-                    data.groupby(product_col)[revenue_col]
-                    .sum()
-                    .sort_values(ascending=False)
+            product_data = data.dropna(
+                subset=[revenue_col]
+            ).copy()
+
+            product_data[product_col] = (
+                product_data[product_col]
+                .fillna("غير محدد")
+                .astype(str)
+            )
+
+            product_sales = (
+                product_data.groupby(
+                    product_col,
+                    as_index=False
+                )[revenue_col]
+                .sum()
+                .sort_values(
+                    revenue_col,
+                    ascending=False
                 )
+            )
+
+            if not product_sales.empty:
 
                 st.write("ترتيب المنتجات حسب الإيرادات")
 
-                st.bar_chart(product_sales)
+                st.bar_chart(
+                    product_sales,
+                    x=product_col,
+                    y=revenue_col
+                )
+
+                st.dataframe(
+                    product_sales,
+                    hide_index=True,
+                    use_container_width=True
+                )
 
                 st.write(
                     "المنتج الأكثر تحقيقاً للإيرادات:",
-                    product_sales.index[0]
+                    product_sales.iloc[0][product_col]
                 )
 
                 st.write(
                     "المنتج الأقل تحقيقاً للإيرادات:",
-                    product_sales.index[-1]
+                    product_sales.iloc[-1][product_col]
                 )
 
-            elif quantity_col:
-                product_sales = (
-                    data.groupby(product_col)[quantity_col]
-                    .sum()
-                    .sort_values(ascending=False)
-                )
+        elif product_col and quantity_col:
 
-                st.bar_chart(product_sales)
+            st.subheader("🏆 تحليل المنتجات حسب الكمية")
+
+            quantity_data = data.dropna(
+                subset=[quantity_col]
+            ).copy()
+
+            quantity_data[quantity_col] = pd.to_numeric(
+                quantity_data[quantity_col],
+                errors="coerce"
+            )
+
+            quantity_sales = (
+                quantity_data.groupby(
+                    product_col,
+                    as_index=False
+                )[quantity_col]
+                .sum()
+                .sort_values(
+                    quantity_col,
+                    ascending=False
+                )
+            )
+
+            st.bar_chart(
+                quantity_sales,
+                x=product_col,
+                y=quantity_col
+            )
+
+        # المبيعات حسب التاريخ
 
         if date_col and revenue_col:
 
             st.subheader("📅 المبيعات حسب التاريخ")
 
             data[date_col] = pd.to_datetime(
-                data[date_col], errors="coerce"
+                data[date_col],
+                errors="coerce"
             )
 
             daily_sales = (
@@ -145,6 +217,8 @@ if uploaded_file is not None:
             )
 
             st.line_chart(daily_sales)
+
+        # تنزيل التقرير
 
         st.subheader("📥 تنزيل التقرير")
 
@@ -164,4 +238,6 @@ if uploaded_file is not None:
 
     except Exception as e:
 
-        st.error(f"حدث خطأ أثناء التحليل: {e}")
+        st.error(
+            f"حدث خطأ أثناء التحليل: {e}"
+        )
